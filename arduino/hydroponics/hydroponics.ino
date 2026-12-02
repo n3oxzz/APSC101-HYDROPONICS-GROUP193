@@ -275,6 +275,8 @@ unsigned long timer = 0;
 double getCurrentTDS();
 double getCurrentPH();
 
+double TDSOFFSET = 0;
+
 bool isPlantWaterLow();
 
 void init();
@@ -420,25 +422,28 @@ void loop () {
   if (!Interface::STOP) {
     double tds = Sensors::tds;
     double ph = Sensors::ph;
-  
-    if ((Transfer::stopTime - Transfer::startTime) > 0 && !isAnythingActive()) {
+ 
+    /*if ((Transfer::stopTime - Transfer::startTime) > 0 && !isAnythingActive()) {
       Transfer::runWaste();
-    }
+    }*/
   
-    /*if (tds < TDS_TARGET && !isAnythingActive()) {
+    /*
+    if (tds < TDS_TARGET && !isAnythingActive()) {
       Nutrients::dispense(); 
       Mixer::run();
-    }*/
+    }
     
     if (tds > TDS_TARGET && Nutrients::isActive()) { Nutrients::stop(); Mixer::timer = millis(); }
     
-    /*if (ph < PH_TARGET && !isAnythingActive()) {
+    if (ph < PH_TARGET && !isAnythingActive()) {
       Ph::dispense(); 
       Mixer::run();
-    }*/
+    }
     
     if (ph > PH_TARGET && Ph::isActive()) { Ph::stop(); Mixer::timer = millis(); }
-    
+    */
+
+
     if (Mixer::isActive() && Mixer::timer && millis() - Mixer::timer > MIXING_EXTRA) { Mixer::stop(); }
 
     if (Sensors::isPlantWaterLow() && !isAnythingActive()) { Transfer::runPlant(); }
@@ -521,7 +526,7 @@ void Interface::stop () {}
 ////////////////////////////////////////////////////////////////////////////////
 
 double Sensors::getCurrentTDS () {
-  return gravityTDS.getTdsValue();
+  return gravityTDS.getTdsValue() - 0*TDSOFFSET;
 }
 
 double Sensors::getCurrentPH () {
@@ -672,10 +677,12 @@ void Ph::stop () {
 void Transfer::runPlant () {
   plantActive = true;
 
-  plantPump.setSpeed(255);
+  plantPump.setSpeed(235);
   plantPump.run(FORWARD);
 
   startTime = millis();  
+
+  runWaste();
 }
 
 void Transfer::runWaste () {
@@ -685,6 +692,8 @@ void Transfer::runWaste () {
   wastePump.run(FORWARD);
 
   wasteTimer = millis();
+
+  Sensors::TDSOFFSET += 10; 
 }
 
 bool Transfer::isPlantActive () { 
@@ -705,26 +714,48 @@ void Transfer::update () {
     plantPump.run(RELEASE);
 
     stopTime = millis();
+
+    wastePump.setSpeed(0);
+    wastePump.run(RELEASE);
+    
+    wasteActive = false;
+    
+    startTime = 0;
   }
 
-  unsigned long time = (stopTime - startTime) * 3; // 3.2
-  
-  unsigned long daly = time + 5000; // DELAY BETWEEN RESTART
-  
-  unsigned long delt = millis() - wasteTimer;
+  /*
+  if (millis() > startTime + 10000 && !wasteActive) {
+    runWaste(); 
+  }
 
+  if (millis() > stopTime + 10000 && wasteActive) {
+    wastePump.setSpeed(0);
+    wastePump.run(RELEASE);
+    
+    wasteActive = false;
+    
+    startTime = 0;
+  }
+*/
+
+//  unsigned long time = (stopTime - startTime) * 3; // 3.2
+  
+//  unsigned long daly = time + 5000; // DELAY BETWEEN RESTART
+  
+  //unsigned long delt = millis() - wasteTimer;
+/*
   if (delt > time && wasteActive) {
     wastePump.setSpeed(0);
     wastePump.run(RELEASE);
-    /*
+    
     wasteActive = false;
     
     startTime = 0;
     stopTime = 0;
     wasteTimer = 0;
-    */
-  }
-  
+    
+  }*/
+  /*
   if (delt > daly && wasteActive) {
     wasteActive = false;
     
@@ -732,6 +763,7 @@ void Transfer::update () {
     stopTime = 0;
     wasteTimer = 0;
   }
+  */
 }
 
 void Transfer::stop () {  
